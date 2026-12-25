@@ -201,6 +201,11 @@ def wait_public(urls, timeout=120):
                 if "メタデータ" in str(e) or time.time() > deadline:
                     raise
                 time.sleep(5)
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+                # 画像配信側の一時的な不調（503 など）。まだ投稿前なので、時間内なら取り直す
+                if time.time() > deadline:
+                    raise PostError(f"画像の配信を確認できません（{e}）: {u}") from e
+                time.sleep(5)
 
 
 # ---------- 本体 ----------
