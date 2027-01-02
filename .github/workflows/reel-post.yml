@@ -1,0 +1,42 @@
+name: reel-post
+
+# リールを1本だけ投稿する。手動実行だけで動き、publish にチェックを入れたときだけ投稿する。
+# 毎日の画像投稿（daily-post）とは別に動き、シートの投稿枠は使わない。
+on:
+  workflow_dispatch:
+    inputs:
+      reel:
+        description: "投稿する設定ファイル（例: reels/2027-01-02_namimaki-midi.json）"
+        required: true
+        type: string
+      publish:
+        description: "実際に投稿する（チェックなし = ドライラン）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reel-post
+  cancel-in-progress: false # 同時に2つ動かさない（二重投稿の防止）
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dry run
+        if: ${{ !inputs.publish }}
+        env:
+          REEL: ${{ inputs.reel }}
+        run: python3 post_reel.py "$REEL"
+
+      - name: Publish
+        if: ${{ inputs.publish }}
+        env:
+          REEL: ${{ inputs.reel }}
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: python3 post_reel.py "$REEL" --publish
