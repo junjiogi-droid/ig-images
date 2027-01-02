@@ -21,8 +21,8 @@ daily_post.py からは publish_carousel() を呼ぶ（失敗は PostError）。
 （403 を返しても実際は投稿されていたことがあるため）。投稿されていれば成功として扱う。
 
 API呼び出しの回数（1投稿）: 投稿前の確認1（daily_post.py）+ コンテナ作成3 + 状態確認 最大5×3
-  + カルーセル作成1 + 状態確認 最大5 + 公開 最大3 + 公開エラー時の確認 最大2 + パーマリンク1
-  = 最少11回・最多31回。コンテナIDは保存せず、毎回作り直す。
+  + カルーセル作成1 + 状態確認 最大5 + 公開 最大3 + 公開エラー時の確認 最大2 + ラベル確認1 + パーマリンク1
+  = 最少12回・最多32回。コンテナIDは保存せず、毎回作り直す。
 """
 import argparse
 import json
@@ -191,7 +191,8 @@ def publish_carousel(urls, caption, token, user_id="me", before_publish=None):
         wait_finished(c, token)
 
     r = call("POST", f"{user_id}/media", token, {
-        "media_type": "CAROUSEL", "children": ",".join(children), "caption": caption})
+        "media_type": "CAROUSEL", "children": ",".join(children), "caption": caption,
+        "is_ai_generated": "true"})  # AI情報ラベル。親のコンテナにだけ付ける（子に付けるとエラーになる）
     parent = r["id"]
     wait_finished(parent, token)
     print("カルーセル作成: OK")
@@ -202,6 +203,13 @@ def publish_carousel(urls, caption, token, user_id="me", before_publish=None):
         media_id = publish(parent, token, user_id)["id"]
     except PostError as e:
         return confirm_after_failure(e, caption, token, user_id)
+    try:
+        label = call("GET", media_id, token, {"fields": "is_ai_generated"}).get("is_ai_generated")
+        print(f"AI情報ラベル: {label}")
+        if label is not True:
+            print("::warning::AI情報ラベルを確認できません。アプリで投稿を開いて確かめてください。")
+    except PostError as e:  # 投稿は済んでいるので、確認できなくても失敗にしない
+        print(f"::warning::AI情報ラベルを確認できません: {e}")
     try:
         return call("GET", media_id, token, {"fields": "permalink"}).get("permalink", "(取得できませんでした)")
     except PostError:
